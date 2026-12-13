@@ -109,7 +109,7 @@ enum MarkerImporter {
                     set("longitude", index)
                 case "link", "url", "markerurl", "hmdblink", "hmdburl":
                     set("url", index)
-                case "state", "stateorprovince", "region":
+                case "state", "stateorprovince", "stateorprov", "region":
                     set("region", index)
                 default:
                     if name.hasPrefix("latitude") { set("latitude", index) }
