@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f5a43"/><stop offset="1" stop-color="#123a2b"/></linearGradient>
+ <linearGradient id="plate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6ecd2"/><stop offset="1" stop-color="#e6d6ad"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<rect x="318" y="600" width="44" height="300" rx="8" fill="#c9a55a"/>
+<path d="M150 330 Q150 250 230 250 L290 250 Q340 190 340 190 Q340 190 390 250 L450 250 Q530 250 530 330 L530 600 Q530 640 490 640 L190 640 Q150 640 150 600 Z" fill="#c9a55a"/>
+<path d="M180 340 Q180 280 240 280 L300 280 Q340 232 340 232 Q340 232 380 280 L440 280 Q500 280 500 340 L500 590 Q500 612 478 612 L202 612 Q180 612 180 590 Z" fill="url(#plate)"/>
+<rect x="230" y="345" width="220" height="26" rx="13" fill="#1f5a43"/>
+<rect x="215" y="410" width="250" height="16" rx="8" fill="#8a7a55"/>
+<rect x="215" y="450" width="250" height="16" rx="8" fill="#8a7a55"/>
+<rect x="215" y="490" width="250" height="16" rx="8" fill="#8a7a55"/>
+<rect x="215" y="530" width="170" height="16" rx="8" fill="#8a7a55"/>
+<g fill="none" stroke="#f2c14e" stroke-linecap="round" stroke-width="44">
+ <path d="M610 360 A170 170 0 0 1 610 600"/>
+ <path d="M720 280 A280 280 0 0 1 720 680"/>
+ <path d="M830 200 A390 390 0 0 1 830 760"/>
+</g>
+</svg>
