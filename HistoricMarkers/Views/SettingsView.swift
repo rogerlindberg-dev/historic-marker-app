@@ -10,7 +10,6 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var importMessage: String?
     @State private var confirmRemove = false
-    @State private var previewSpeech = SpeechService()
 
     private let voices = SpeechService.englishVoices
 
@@ -35,6 +34,19 @@ struct SettingsView: View {
                     Text("With answer by voice on, say \u{201C}yes\u{201D} or \u{201C}no\u{201D} after the question. The Yes and No buttons always work too.")
                 }
 
+                Section {
+                    Picker("Play through", selection: $settings.carAudioRoute) {
+                        ForEach(AppSettings.CarAudioRoute.allCases) { route in
+                            Text(route.label).tag(route)
+                        }
+                    }
+                    Toggle("Pause other audio while speaking", isOn: $settings.pauseOtherAudio)
+                } header: {
+                    Text("Car audio")
+                } footer: {
+                    Text(carAudioFooter)
+                }
+
                 Section("Voice") {
                     Picker("Voice", selection: $settings.voiceIdentifier) {
                         Text("Automatic").tag(String?.none)
@@ -52,12 +64,13 @@ struct SettingsView: View {
                             Image(systemName: "hare")
                         }
                     }
-                    Button("Hear a sample") {
-                        previewSpeech.voiceIdentifier = settings.voiceIdentifier
-                        previewSpeech.rate = settings.speechRate
-                        Task { await previewSpeech.speak("Historic marker about half a mile ahead. Would you like me to read it?") }
+                    Button("Hear a sample") { drive.playVoiceSample() }
+                    if !SpeechService.hasHighQualityVoice {
+                        Label("Only basic voices are on this phone, which sound robotic.", systemImage: "exclamationmark.triangle")
+                            .font(.callout)
+                            .foregroundStyle(.orange)
                     }
-                    Text("For a more natural voice, download an Enhanced or Premium voice in the Settings app under Accessibility, Spoken Content, Voices.")
+                    Text("For a natural voice, open the Settings app, go to Accessibility \u{2192} Read & Speak (or Spoken Content) \u{2192} Voices \u{2192} English, and download a Premium voice such as Ava, Zoe or Evan. Then pick it here and restart this app.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -104,6 +117,15 @@ struct SettingsView: View {
             .confirmationDialog("Remove all markers from this phone?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove All", role: .destructive) { store.removeAll() }
             }
+        }
+    }
+
+    private var carAudioFooter: String {
+        switch settings.carAudioRoute {
+        case .carStereo:
+            return "Plays like music over Bluetooth or CarPlay, with the best sound. With CarPlay it plays over the radio. With Bluetooth only, the car must be on its Bluetooth source; if it stays on the radio, choose \u{201C}Like a phone call\u{201D}."
+        case .phoneCall:
+            return "Uses the car's hands-free channel, so most cars break into FM, AM or satellite radio the way an incoming call does. The voice sounds like a phone call."
         }
     }
 

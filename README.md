@@ -11,7 +11,11 @@ say yes.
 - **Speed-based alerts**: asks about markers ahead of the car in its direction of travel,
   one at a time, once per drive.
 - **Voice answers**: say "yes" or "no" after the question (the buttons work too).
-- **Read aloud** in an iPhone voice of your choice, ducking music or radio while it speaks.
+- **Read aloud** in an iPhone voice of your choice, pausing (or lowering) music and other apps while it speaks.
+- **Full inscriptions**: HMdb's download files have no inscription text, so the first time a marker
+  is read the app fetches that one marker's HMdb.org page and saves the text on the phone.
+- **Car audio** setting: *Car stereo* (best sound over Bluetooth or CarPlay) or *Like a phone call*
+  (uses the car's hands-free channel, which most cars play over FM, AM or satellite radio).
 - **Map** of nearby markers; tap one to read its text or hear it while parked.
 - **Heard list** of markers you've listened to; these are skipped on later drives (setting).
 - **Offline marker data**: markers are imported once from a CSV or JSON file and stored on the phone.

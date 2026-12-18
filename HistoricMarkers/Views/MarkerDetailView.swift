@@ -2,7 +2,13 @@ import SwiftUI
 
 struct MarkerDetailView: View {
     @Environment(DriveCoordinator.self) private var drive
-    let marker: Marker
+    @Environment(MarkerStore.self) private var store
+    @State private var marker: Marker
+    @State private var downloading = false
+
+    init(marker: Marker) {
+        _marker = State(initialValue: marker)
+    }
 
     private var isReadingThis: Bool {
         drive.phase == .reading && drive.currentMarker?.id == marker.id
@@ -19,8 +25,12 @@ struct MarkerDetailView: View {
                         .foregroundStyle(.secondary)
                 }
                 if marker.inscription.isEmpty {
-                    Text("No inscription text is stored for this marker.")
-                        .foregroundStyle(.secondary)
+                    if downloading {
+                        ProgressView("Getting the inscription from HMdb.org\u{2026}")
+                    } else {
+                        Text("The inscription couldn't be downloaded. Check the phone's connection.")
+                            .foregroundStyle(.secondary)
+                    }
                 } else {
                     Text(marker.inscription)
                         .font(.body)
@@ -50,5 +60,11 @@ struct MarkerDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard marker.inscription.isEmpty, !marker.isDemo else { return }
+            downloading = true
+            marker = await store.withInscription(marker)
+            downloading = false
+        }
     }
 }

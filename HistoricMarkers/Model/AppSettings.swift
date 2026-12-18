@@ -13,6 +13,27 @@ final class AppSettings {
         static let voice = "voiceIdentifier"
         static let rate = "speechRate"
         static let answerTimeout = "answerTimeoutSeconds"
+        static let carAudio = "carAudioRoute"
+        static let pauseOthers = "pauseOtherAudio"
+    }
+
+    /// How the app's voice reaches the car.
+    enum CarAudioRoute: String, CaseIterable, Identifiable {
+        /// Normal media audio over Bluetooth or CarPlay: the best sound. The car has to be
+        /// on its Bluetooth or CarPlay source, or (in CarPlay) mixes it over the radio.
+        case carStereo
+        /// Opens the car's hands-free phone channel, which most cars play over any source,
+        /// including FM, AM and satellite radio. Sounds like a phone call.
+        case phoneCall
+
+        var id: String { rawValue }
+
+        var label: String {
+            switch self {
+            case .carStereo: return "Car stereo (best sound)"
+            case .phoneCall: return "Like a phone call"
+            }
+        }
     }
 
     @ObservationIgnored private let defaults = UserDefaults.standard
@@ -46,6 +67,15 @@ final class AppSettings {
         didSet { defaults.set(answerTimeoutSeconds, forKey: Keys.answerTimeout) }
     }
 
+    var carAudioRoute: CarAudioRoute {
+        didSet { defaults.set(carAudioRoute.rawValue, forKey: Keys.carAudio) }
+    }
+
+    /// Pause music, podcasts and other apps while speaking, instead of only lowering them.
+    var pauseOtherAudio: Bool {
+        didSet { defaults.set(pauseOtherAudio, forKey: Keys.pauseOthers) }
+    }
+
     init() {
         defaults.register(defaults: [
             Keys.leadTime: 60.0,
@@ -53,6 +83,8 @@ final class AppSettings {
             Keys.listen: true,
             Keys.rate: Double(AVSpeechUtteranceDefaultSpeechRate),
             Keys.answerTimeout: 8.0,
+            Keys.carAudio: CarAudioRoute.carStereo.rawValue,
+            Keys.pauseOthers: true,
         ])
         leadTimeSeconds = defaults.double(forKey: Keys.leadTime)
         skipHeardMarkers = defaults.bool(forKey: Keys.skipHeard)
@@ -60,5 +92,7 @@ final class AppSettings {
         voiceIdentifier = defaults.string(forKey: Keys.voice)
         speechRate = defaults.float(forKey: Keys.rate)
         answerTimeoutSeconds = defaults.double(forKey: Keys.answerTimeout)
+        carAudioRoute = CarAudioRoute(rawValue: defaults.string(forKey: Keys.carAudio) ?? "") ?? .carStereo
+        pauseOtherAudio = defaults.bool(forKey: Keys.pauseOthers)
     }
 }

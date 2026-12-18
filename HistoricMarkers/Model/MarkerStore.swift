@@ -38,6 +38,8 @@ final class MarkerStore {
     private(set) var markers: [Marker] = []
     private(set) var isLoading = true
     @ObservationIgnored private var byID: [String: Marker] = [:]
+    @ObservationIgnored private var inscriptionFetches: [String: Task<Marker, Never>] = [:]
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     init() {
         Task { await load() }
@@ -96,6 +98,49 @@ final class MarkerStore {
         }.value
         setMarkers(merged)
         return imported.count
+    }
+
+    // MARK: Inscriptions
+
+    /// Returns the marker with its full inscription, downloading it from HMdb.org the first
+    /// time if the imported list didn't include it. Returns the marker unchanged if there is
+    /// no signal or HMdb has no text for it. Calling it again while a download is running
+    /// waits for that same download.
+    func withInscription(_ marker: Marker) async -> Marker {
+        let current = byID[marker.id] ?? marker
+        guard current.inscription.isEmpty, !current.isDemo,
+              InscriptionFetcher.pageURL(for: current) != nil else { return current }
+        if let running = inscriptionFetches[current.id] { return await running.value }
+        let task = Task<Marker, Never> {
+            guard let text = try? await InscriptionFetcher.fetch(for: current) else { return current }
+            var updated = current
+            updated.inscription = text
+            return updated
+        }
+        inscriptionFetches[current.id] = task
+        let updated = await task.value
+        inscriptionFetches[current.id] = nil
+        if !updated.inscription.isEmpty { save(updated) }
+        return updated
+    }
+
+    /// Starts downloading the inscription without waiting, so it is ready when needed.
+    func prefetchInscription(for marker: Marker) {
+        Task { _ = await withInscription(marker) }
+    }
+
+    private func save(_ marker: Marker) {
+        guard byID[marker.id] != nil, let index = markers.firstIndex(where: { $0.id == marker.id }) else { return }
+        markers[index] = marker
+        byID[marker.id] = marker
+        // Write the file a moment later, so several downloads in a row are saved together.
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            guard let self, !Task.isCancelled else { return }
+            let snapshot = self.markers
+            await Task.detached(priority: .utility) { try? MarkerFile.write(snapshot) }.value
+        }
     }
 
     func removeAll() {

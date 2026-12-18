@@ -29,9 +29,11 @@ final class DriveCoordinator {
     private let location = LocationService()
     private let speech = SpeechService()
     private let listener = VoiceAnswerListener()
+    private let audio = CarAudio()
     @ObservationIgnored private var offeredThisDrive: Set<String> = []
     @ObservationIgnored private var buttonAnswer: VoiceAnswerListener.Answer?
     @ObservationIgnored private var activeTask: Task<Void, Never>?
+    @ObservationIgnored private var stopRequested = false
 
     init(settings: AppSettings, markers: MarkerStore, history: HistoryStore) {
         self.settings = settings
@@ -59,7 +61,6 @@ final class DriveCoordinator {
             _ = await VoiceAnswerListener.requestPermissions()
         }
         offeredThisDrive = []
-        configureAudioSession()
         UIApplication.shared.isIdleTimerDisabled = true // keep the screen on in the dash mount
         location.start()
         isDriving = true
@@ -77,7 +78,7 @@ final class DriveCoordinator {
         currentMarker = nil
         currentDistance = nil
         UIApplication.shared.isIdleTimerDisabled = false
-        deactivateAudio()
+        audio.end()
     }
 
     /// Called for every new position while driving.
@@ -107,11 +108,9 @@ final class DriveCoordinator {
 
     /// Plays the question with a practice marker, so the voice and answer can be tried at home.
     func testPrompt() {
-        if !isDriving { configureAudioSession() }
         Task {
             if settings.listenForVoiceAnswer && !VoiceAnswerListener.isAuthorized {
                 _ = await VoiceAnswerListener.requestPermissions()
-                configureAudioSession()
             }
             offer(Marker.demo(near: lastLocation), distance: 800)
         }
@@ -120,16 +119,23 @@ final class DriveCoordinator {
     /// Reads a marker straight away, for example from the map while parked.
     func readNow(_ marker: Marker) {
         guard phase == .watching || phase == .notDriving else { return }
-        if !isDriving { configureAudioSession() }
         activeTask = Task {
             currentMarker = marker
             currentDistance = nil
             phase = .reading
-            activateAudio()
-            applyVoiceSettings()
-            history.record(marker)
-            await speech.speak(marker.readAloudText)
+            await read(marker)
             finishInteraction()
+        }
+    }
+
+    /// Plays a sample sentence through the car, for trying voices in Settings.
+    func playVoiceSample() {
+        guard phase == .watching || phase == .notDriving else { return }
+        activeTask = Task {
+            beginAudio(.speaking)
+            applyVoiceSettings()
+            await speech.speak("Historic marker about half a mile ahead: The Old Stone Mill. Would you like me to read it?")
+            if !isDriving { audio.end() }
         }
     }
 
@@ -146,6 +152,7 @@ final class DriveCoordinator {
     /// The on-screen Stop button while reading.
     func stopReading() {
         guard phase == .reading else { return }
+        stopRequested = true // in case it is still downloading the text
         speech.stop()
     }
 
@@ -154,7 +161,9 @@ final class DriveCoordinator {
         currentMarker = marker
         currentDistance = distance
         phase = .asking
-        activateAudio()
+        // Start downloading the full text now, so it's ready if the answer is yes.
+        markers.prefetchInscription(for: marker)
+        beginAudio(.speaking)
         applyVoiceSettings()
 
         let whereText = distance.map { Geo.spokenDistance($0) } ?? "nearby"
@@ -166,16 +175,35 @@ final class DriveCoordinator {
             answer = pressed
         } else {
             phase = .listening
+            if settings.listenForVoiceAnswer && VoiceAnswerListener.isAuthorized {
+                beginAudio(.listening)
+            }
             answer = await waitForAnswer()
         }
         guard !Task.isCancelled else { return }
 
         if answer == .yes {
             phase = .reading
-            history.record(marker)
-            await speech.speak(marker.readAloudText)
+            await read(marker)
         }
         finishInteraction()
+    }
+
+    /// Reads the whole marker, getting the inscription from HMdb.org first if needed.
+    private func read(_ marker: Marker) async {
+        stopRequested = false
+        beginAudio(.speaking)
+        applyVoiceSettings()
+        let full = await markers.withInscription(marker)
+        guard !Task.isCancelled else { return }
+        currentMarker = full
+        history.record(full)
+        var text = full.readAloudText
+        if full.inscription.isEmpty && !full.isDemo {
+            text += " The full inscription isn't on the phone yet, and it couldn't be downloaded right now."
+        }
+        guard !stopRequested else { return }
+        await speech.speak(text)
     }
 
     private func waitForAnswer() async -> VoiceAnswerListener.Answer {
@@ -196,7 +224,7 @@ final class DriveCoordinator {
         currentMarker = nil
         currentDistance = nil
         phase = isDriving ? .watching : .notDriving
-        deactivateAudio()
+        audio.end()
         // Check right away in case another marker is already in range.
         if isDriving, let lastLocation { handle(lastLocation) }
     }
@@ -208,33 +236,7 @@ final class DriveCoordinator {
         speech.rate = settings.speechRate
     }
 
-    private func configureAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        do {
-            if settings.listenForVoiceAnswer {
-                // Lowers music or the radio while speaking, and lets the car's microphone hear "yes" or "no".
-                try session.setCategory(
-                    .playAndRecord, mode: .default,
-                    options: [.duckOthers, .defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP])
-            } else {
-                try session.setCategory(
-                    .playback, mode: .spokenAudio,
-                    options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            }
-        } catch {
-            print("Audio session setup failed: \(error)")
-        }
-    }
-
-    private func activateAudio() {
-        do {
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            print("Audio session activation failed: \(error)")
-        }
-    }
-
-    private func deactivateAudio() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    private func beginAudio(_ use: CarAudio.Use) {
+        audio.begin(use, route: settings.carAudioRoute, pauseOthers: settings.pauseOtherAudio)
     }
 }
