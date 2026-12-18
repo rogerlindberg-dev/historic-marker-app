@@ -8,7 +8,7 @@ final class VoiceAnswerListener {
     enum Answer: Equatable { case yes, no, none }
 
     private let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var continuation: CheckedContinuation<Answer, Never>?
@@ -70,6 +70,9 @@ final class VoiceAnswerListener {
         request.contextualStrings = ["yes", "no", "read it", "skip"]
         self.request = request
 
+        // A fresh engine each time, so it picks up the current microphone and its format
+        // after the audio has switched between speaking and listening.
+        engine = AVAudioEngine()
         Self.installTap(on: engine.inputNode, feeding: request)
         tapInstalled = true
         engine.prepare()

@@ -25,6 +25,7 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = Self.voice(for: voiceIdentifier)
         utterance.rate = rate
+        utterance.volume = 1.0
         utterance.postUtteranceDelay = 0.2
         currentUtterance = ObjectIdentifier(utterance)
         await withCheckedContinuation { continuation in
@@ -68,6 +69,11 @@ final class SpeechService: NSObject, AVSpeechSynthesizerDelegate {
                 if ($0.language == "en-US") != ($1.language == "en-US") { return $0.language == "en-US" }
                 return $0.name < $1.name
             }
+    }
+
+    /// True when at least one Enhanced or Premium English voice is downloaded.
+    static var hasHighQualityVoice: Bool {
+        englishVoices.contains { $0.quality == .enhanced || $0.quality == .premium }
     }
 
     static func voice(for identifier: String?) -> AVSpeechSynthesisVoice? {
